@@ -15,15 +15,48 @@ services:
       timeout: 5s
       retries: 10
 
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
   orders-api:
-    build: .
+    build:
+      context: .
+      args:
+        PROJECT: OrderFlow.Orders.Api
+        DLL: OrderFlow.Orders.Api.dll
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Orders: Host=postgres;Port=5432;Database=orders;Username=postgres;Password=postgres
+      RabbitMq__Host: rabbitmq
     ports:
       - "5000:8080"
     depends_on:
       postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  payments:
+    build:
+      context: .
+      args:
+        PROJECT: OrderFlow.Payments
+        DLL: OrderFlow.Payments.dll
+    environment:
+      ConnectionStrings__Payments: Host=postgres;Port=5432;Database=payments;Username=postgres;Password=postgres
+      RabbitMq__Host: rabbitmq
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
         condition: service_healthy
 
 volumes:

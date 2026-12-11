@@ -1,6 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using OrderFlow.Domain;
-using System.Reflection.Emit;
+using OrderFlow.Infrastructure.Outbox;
 
 namespace OrderFlow.Infrastructure.Persistence;
 
@@ -9,6 +9,7 @@ public class OrdersDbContext : DbContext
     public OrdersDbContext(DbContextOptions<OrdersDbContext> options) : base(options) { }
 
     public DbSet<Order> Orders => Set<Order>();
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -28,6 +29,17 @@ public class OrdersDbContext : DbContext
             b.ToTable("order_items");
             b.HasKey(i => i.Id);
             b.Property(i => i.UnitPrice).HasPrecision(18, 2);
+        });
+
+        modelBuilder.Entity<OutboxMessage>(b =>
+        {
+            b.ToTable("outbox_messages");
+            b.HasKey(m => m.Id);
+            b.Property(m => m.Type).HasMaxLength(500).IsRequired();
+            b.Property(m => m.Payload).IsRequired();
+            b.Property(m => m.OccurredAt).HasColumnName("occurred_at");
+            b.Property(m => m.ProcessedAt).HasColumnName("processed_at");
+            b.HasIndex(m => m.ProcessedAt);
         });
     }
 }
